@@ -1,0 +1,188 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+// ===== Estrutura de TerritÃ³rio =====
+typedef struct {
+    char nome[30];
+    char cor[10];
+    int tropas;
+} Territorio;
+
+// ===== ProtÃ³tipos =====
+void cadastrarTerritorios(Territorio* mapa, int qtd);
+void exibirMapa(Territorio* mapa, int qtd);
+void atacar(Territorio* atacante, Territorio* defensor);
+void atribuirMissao(char* destino, char* missoes[], int totalMissoes);
+int verificarMissao(char* missao, Territorio* mapa, int tamanho, char* corJogador);
+void liberarMemoria(Territorio* mapa, char** missoesJogadores, int qtdJogadores);
+
+// ===== Cadastro inicial =====
+void cadastrarTerritorios(Territorio* mapa, int qtd) {
+    for (int i = 0; i < qtd; i++) {
+        printf("\n--- Cadastro do %dÂº territÃ³rio ---\n", i + 1);
+        printf("Digite o nome do territÃ³rio: ");
+        scanf(" %29[^\n]", (mapa + i)->nome);
+        printf("Digite a cor do exÃ©rcito: ");
+        scanf(" %9s", (mapa + i)->cor);
+        printf("Digite a quantidade de tropas: ");
+        scanf("%d", &(mapa + i)->tropas);
+    }
+}
+
+// ===== Exibe o mapa =====
+void exibirMapa(Territorio* mapa, int qtd) {
+    printf("\n=== Mapa Atual ===\n");
+    for (int i = 0; i < qtd; i++) {
+        printf("TerritÃ³rio %d: %s | Cor: %s | Tropas: %d\n",
+               i + 1, (mapa + i)->nome, (mapa + i)->cor, (mapa + i)->tropas);
+    }
+}
+
+// ===== FunÃ§Ã£o de ataque =====
+void atacar(Territorio* atacante, Territorio* defensor) {
+    int dadoAtacante = (rand() % 6) + 1;
+    int dadoDefensor = (rand() % 6) + 1;
+
+    printf("\n%s (Cor %s) rola %d\n", atacante->nome, atacante->cor, dadoAtacante);
+    printf("%s (Cor %s) rola %d\n", defensor->nome, defensor->cor, dadoDefensor);
+
+    if (dadoAtacante > dadoDefensor) {
+        printf("Atacante venceu! TerritÃ³rio conquistado!\n");
+        strcpy(defensor->cor, atacante->cor);
+        defensor->tropas = atacante->tropas / 2;
+        atacante->tropas -= defensor->tropas;
+    } else {
+        printf("Defensor resistiu! Atacante perde 1 tropa.\n");
+        if (atacante->tropas > 1)
+            atacante->tropas -= 1;
+    }
+}
+
+// ===== Sorteia missÃ£o =====
+void atribuirMissao(char* destino, char* missoes[], int totalMissoes) {
+    int indice = rand() % totalMissoes;
+    strcpy(destino, missoes[indice]);
+}
+
+// ===== Verifica missÃ£o (lÃ³gica simples) =====
+int verificarMissao(char* missao, Territorio* mapa, int tamanho, char* corJogador) {
+    // Exemplo 1: "Conquistar 3 territÃ³rios"
+    if (strstr(missao, "3 territÃ³rios") != NULL) {
+        int contador = 0;
+        for (int i = 0; i < tamanho; i++) {
+            if (strcmp(mapa[i].cor, corJogador) == 0) {
+                contador++;
+            }
+        }
+        return (contador >= 3);
+    }
+
+    // Exemplo 2: "Eliminar cor vermelha"
+    if (strstr(missao, "cor vermelha") != NULL) {
+        for (int i = 0; i < tamanho; i++) {
+            if (strcmp(mapa[i].cor, "vermelha") == 0) {
+                return 0; // ainda existe vermelho
+            }
+        }
+        return 1;
+    }
+
+    return 0; // missÃ£o nÃ£o cumprida
+}
+
+// ===== Libera memÃ³ria =====
+void liberarMemoria(Territorio* mapa, char** missoesJogadores, int qtdJogadores) {
+    free(mapa);
+    for (int i = 0; i < qtdJogadores; i++) {
+        free(missoesJogadores[i]);
+    }
+    free(missoesJogadores);
+}
+
+// ===== Main =====
+int main() {
+    srand(time(NULL));
+
+    int qtdTerritorios, qtdJogadores;
+
+    printf("Digite o nÃºmero de territÃ³rios: ");
+    scanf("%d", &qtdTerritorios);
+    printf("Digite o nÃºmero de jogadores: ");
+    scanf("%d", &qtdJogadores);
+
+    // AlocaÃ§Ã£o dinÃ¢mica do mapa
+    Territorio* mapa = (Territorio*) calloc(qtdTerritorios, sizeof(Territorio));
+    if (!mapa) {
+        printf("Erro ao alocar memÃ³ria para territÃ³rios.\n");
+        return 1;
+    }
+
+    // Cadastro inicial dos territÃ³rios
+    cadastrarTerritorios(mapa, qtdTerritorios);
+
+    // Lista de missÃµes
+    char* listaMissoes[] = {
+        "Conquistar 3 territÃ³rios",
+        "Eliminar todas as tropas da cor vermelha",
+        "Conquistar 2 territÃ³rios seguidos",
+        "Controlar todos os territÃ³rios verdes",
+        "Eliminar todas as tropas da cor azul"
+    };
+    int totalMissoes = sizeof(listaMissoes) / sizeof(listaMissoes[0]);
+
+    // Aloca e atribui missÃµes para cada jogador
+    char** missoesJogadores = (char**) malloc(qtdJogadores * sizeof(char*));
+    char** coresJogadores = (char**) malloc(qtdJogadores * sizeof(char*));
+
+    for (int i = 0; i < qtdJogadores; i++) {
+        missoesJogadores[i] = (char*) malloc(100 * sizeof(char));
+        coresJogadores[i] = (char*) malloc(10 * sizeof(char));
+
+        printf("Digite a cor do jogador %d: ", i + 1);
+        scanf(" %9s", coresJogadores[i]);
+
+        atribuirMissao(missoesJogadores[i], listaMissoes, totalMissoes);
+        printf("MissÃ£o do jogador %d: %s\n", i + 1, missoesJogadores[i]);
+    }
+
+    // Loop de turnos simplificado
+    int vencedor = -1;
+    while (vencedor == -1) {
+        exibirMapa(mapa, qtdTerritorios);
+
+        int j, at, df;
+        printf("\nEscolha o jogador que vai atacar (1 a %d): ", qtdJogadores);
+        scanf("%d", &j);
+        printf("Escolha o territÃ³rio atacante (1 a %d): ", qtdTerritorios);
+        scanf("%d", &at);
+        printf("Escolha o territÃ³rio defensor (1 a %d): ", qtdTerritorios);
+        scanf("%d", &df);
+
+        if (strcmp(mapa[at - 1].cor, coresJogadores[j - 1]) != 0) {
+            printf("VocÃª sÃ³ pode atacar de um territÃ³rio seu!\n");
+            continue;
+        }
+        if (strcmp(mapa[df - 1].cor, coresJogadores[j - 1]) == 0) {
+            printf("VocÃª nÃ£o pode atacar um territÃ³rio seu!\n");
+            continue;
+        }
+
+        atacar(&mapa[at - 1], &mapa[df - 1]);
+
+        // Verifica missÃ£o do jogador
+        if (verificarMissao(missoesJogadores[j - 1], mapa, qtdTerritorios, coresJogadores[j - 1])) {
+            vencedor = j;
+            printf("\n=== O Jogador %d cumpriu sua missÃ£o e venceu! ===\n", j);
+        }
+    }
+
+    liberarMemoria(mapa, missoesJogadores, qtdJogadores);
+    for (int i = 0; i < qtdJogadores; i++) {
+        free(coresJogadores[i]);
+    }
+    free(coresJogadores);
+
+    return 0;
+}
